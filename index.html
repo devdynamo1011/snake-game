@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snake Game with Controller</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+        }
+        .main {
+            width: 100vw;
+            height: 100vh;
+            background: rgba(255, 0, 0, 0.504);
+            position: relative;
+            overflow: hidden;
+        }
+        .controller {
+            width: 100px;
+            height: 100px;
+            border: 10px solid rgba(255, 255, 255, 0.5);
+            position: absolute;
+            border-radius: 50%;
+            bottom: 5%;
+            right: 5%;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .controllerBtn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.5);
+            position: absolute;
+            pointer-events: none;
+            transition: transform 0.1s ease;
+        }
+        .snake-segment {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: green;
+            position: absolute;
+            transition: transform 0.1s ease;
+        }
+        .snake-head {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-image: url('unnamed.png');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            z-index: 1;
+            transform-origin: center;
+        }
+        .food {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: red;
+            position: absolute;
+        }
+    </style>
+</head>
+<body>
+    <div class="main">
+        <div class="controller">
+            <div class="controllerBtn"></div>
+        </div>
+        <div class="player snake-segment"></div>
+        <div class="food"></div>
+    </div>
+</body>
+<script>
+    const controller = document.querySelector('.controller');
+    const controllerBtn = document.querySelector('.controllerBtn');
+    const player = document.querySelector('.player');
+    const food = document.querySelector('.food');
+    const main = document.querySelector('.main');
+
+    let playerX = window.innerWidth / 2;
+    let playerY = window.innerHeight / 2;
+    let speed = 2;
+    let direction = { x: 0, y: 0 };
+    let snakeBody = [];
+    const initialSnakeLength = 100;
+    let isBtnHold = false;
+    let currentAngle = 0;
+
+    // Set initial player position
+    player.style.transform = `translate(${playerX}px, ${playerY}px)`;
+    placeFood();
+    initializeSnake();
+
+    function initializeSnake() {
+        for (let i = 0; i < initialSnakeLength; i++) {
+            addSegment();
+        }
+    }
+
+    function addSegment() {
+        const segment = document.createElement('div');
+        segment.classList.add('snake-segment');
+        
+        if (snakeBody.length === 0) {
+            segment.classList.add('snake-head');
+            segment.style.transform = `translate(${playerX}px, ${playerY}px) rotate(${currentAngle}deg)`;
+        } else {
+            const lastSegment = snakeBody[snakeBody.length - 1];
+            segment.style.transform = `translate(${lastSegment.x}px, ${lastSegment.y}px)`;
+        }
+        
+        main.appendChild(segment);
+        snakeBody.push({ x: playerX, y: playerY, element: segment });
+    }
+
+    function placeFood() {
+        const foodX = Math.floor(Math.random() * (window.innerWidth - 15));
+        const foodY = Math.floor(Math.random() * (window.innerHeight - 15));
+        food.style.transform = `translate(${foodX}px, ${foodY}px)`;
+        food.dataset.x = foodX;
+        food.dataset.y = foodY;
+    }
+
+    function checkCollision() {
+        const foodX = parseFloat(food.dataset.x);
+        const foodY = parseFloat(food.dataset.y);
+        const distance = Math.sqrt(Math.pow(playerX - foodX, 2) + Math.pow(playerY - foodY, 2));
+        if (distance < 20) {
+            placeFood();
+            addSegment();
+        }
+    }
+
+    function updateSnakeBody() {
+        for (let i = snakeBody.length - 1; i > 0; i--) {
+            snakeBody[i].x = snakeBody[i - 1].x;
+            snakeBody[i].y = snakeBody[i - 1].y;
+        }
+        
+        if (snakeBody.length > 0) {
+            snakeBody[0].x = playerX;
+            snakeBody[0].y = playerY;
+        }
+
+        snakeBody.forEach(segment => {
+            segment.element.style.transform = `translate(${segment.x}px, ${segment.y}px)`;
+        });
+    }
+
+    function updatePlayerPosition() {
+        playerX += direction.x;
+        playerY -= direction.y;
+
+        // Prevent the snake from going out of bounds
+        playerX = Math.max(0, Math.min(window.innerWidth - 30, playerX));
+        playerY = Math.max(0, Math.min(window.innerHeight - 30, playerY));
+
+        // Apply the transform with both translation and rotation
+        player.style.transform = `translate(${playerX}px, ${playerY}px) rotate(${currentAngle}deg)`;
+    }
+
+
+
+    function calculateRotationAngle() {
+        if (direction.x > 0 && direction.y === 0) {
+            currentAngle = 90; // Right
+        } else if (direction.x < 0 && direction.y === 0) {
+            currentAngle = -90; // Left
+        } else if (direction.y > 0 && direction.x === 0) {
+            currentAngle = 180; // Down
+        } else if (direction.y < 0 && direction.x === 0) {
+            currentAngle = 0; // Up
+        }
+    }
+
+
+    controller.addEventListener('mousedown', () => { isBtnHold = true; });
+    controller.addEventListener('mouseup', () => { isBtnHold = false; resetControllerBtn(); });
+    controller.addEventListener('mouseout', () => { isBtnHold = false; resetControllerBtn(); });
+
+    controller.addEventListener('mousemove', (e) => {
+        if (isBtnHold) {
+            const controllerX = e.offsetX;
+            const controllerY = e.offsetY;
+            const offsetX = controllerX - 50;  // Adjusted for center
+            const offsetY = 50 - controllerY;  // Y is inverted for correct Cartesian direction
+
+            const magnitude = Math.sqrt(offsetX * offsetX + offsetY * offsetY);
+            if (magnitude > 0) {
+                direction.x = (offsetX / magnitude) * speed;
+                direction.y = (offsetY / magnitude) * speed;
+            }
+
+            // Calculate the correct rotation angle based on the new direction
+            calculateRotationAngle();
+
+            // Move the controller button visually
+            const btnX = offsetX + 50 - controllerBtn.clientWidth / 2;
+            const btnY = 50 - offsetY - controllerBtn.clientHeight / 2;
+            controllerBtn.style.left = `${btnX}px`;
+            controllerBtn.style.top = `${btnY}px`;
+        }
+    });
+
+
+
+    function resetControllerBtn() {
+        controllerBtn.style.left = `25px`;
+        controllerBtn.style.top = `25px`;
+    }
+
+    function animate() {
+        updatePlayerPosition();
+        updateSnakeBody();
+        checkCollision();
+        requestAnimationFrame(animate);
+    }
+
+    animate();
+</script>
+</html>

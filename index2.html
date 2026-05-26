@@ -1,0 +1,343 @@
+<html>
+<head>
+<title>Snake Game</title>
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+body{
+    overflow:hidden;
+    font-family:Arial, Helvetica, sans-serif;
+}
+.main{
+    width:100vw;
+    height:100vh;
+    background-image: url(grass-bg.jpg);
+    background-size: contain;
+    position:relative;
+    overflow:hidden;
+}
+.ui{
+    position:absolute;
+    top:20px;
+    left:50%;
+    transform:translateX(-50%);
+    z-index:1000;
+}
+.scoreBoard{
+    padding:12px 30px;
+    border-radius:20px;
+    background:rgba(255,255,255,0.2);
+    backdrop-filter:blur(10px);
+    color:white;
+    font-size:28px;
+    font-weight:bold;
+    border:2px solid rgba(255,255,255,0.3);
+}
+.restartBtn{
+    position:absolute;
+    top:55%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    padding:15px 35px;
+    border:none;
+    border-radius:20px;
+    background:white;
+    color:black;
+    font-size:22px;
+    font-weight:bold;
+    cursor:pointer;
+    display:none;
+    z-index:3000;
+}
+.restartBtn.show{
+    display:block;
+}
+.controller{
+    width:120px;
+    height:120px;
+    border:10px solid rgba(255,255,255,0.4);
+    position:absolute;
+    border-radius:50%;
+    bottom:4%;
+    left:50%;
+    transform:translateX(-50%);
+    cursor:pointer;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    backdrop-filter:blur(5px);
+}
+.food{
+    width: 60px;
+    height:60px;
+    position:absolute;
+    background-image:url('apple.png');
+    background-size:contain;
+    background-position:center;
+    background-repeat:no-repeat;
+    z-index:20;
+}
+.gameOver{
+    position:absolute;
+    inset:0;
+    background:rgba(0,0,0,0.7);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    flex-direction:column;
+    color:white;
+    z-index:2000;
+    opacity:0;
+    pointer-events:none;
+    transition:0.3s;
+}
+.gameOver.show{
+    opacity:1;
+    pointer-events:auto;
+}
+.gameOver h1{
+    font-size:70px;
+    margin-bottom:20px;
+}
+.gameOver button{
+    padding:15px 30px;
+    font-size:22px;
+    border:none;
+    border-radius:20px;
+    cursor:pointer;
+}
+.controller{
+    width:120px;
+    height:120px;
+    border:10px solid rgba(255,255,255,0.4);
+    position:absolute;
+    border-radius:50%;
+    bottom:5%;
+    right:5%;
+    cursor:pointer;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    backdrop-filter:blur(5px);
+}
+.controllerBtn{
+    width:55px;
+    height:55px;
+    border-radius:50%;
+    background:rgba(255,255,255,0.7);
+    position:absolute;
+    pointer-events:none;
+}
+.snake-segment{
+    width:35px;
+    height:35px;
+    border-radius:50%;
+    background: radial-gradient(rgb(0, 194, 0),rgb(0, 111, 0));
+    position:absolute;
+}
+.snake-head{
+    width:50px;
+    height:50px;
+    background-image:url('unnamed.png');
+    background-size:cover;
+    background-position:center;
+    background-repeat:no-repeat;
+    position:absolute;
+    z-index:10;
+    margin-left:-4px;
+    margin-top:-4px;
+}
+</style>
+</head>
+<body>
+<div class="main">
+    <div class="ui">
+        <div class="scoreBoard">
+            Score : <span class="score">0</span>
+        </div>
+    </div>
+    <button class="restartBtn">
+        Restart
+    </button>
+    <div class="gameOver">
+        <h1>GAME OVER</h1>
+    </div>
+    <div class="controller">
+        <div class="controllerBtn"></div>
+    </div>
+    <div class="food"></div>
+</div>
+<script>
+const controller = document.querySelector('.controller');
+const controllerBtn = document.querySelector('.controllerBtn');
+const food = document.querySelector('.food');
+const main = document.querySelector('.main');
+const restartBtn = document.querySelector('.restartBtn');
+const gameOverScreen = document.querySelector('.gameOver');
+const scoreText = document.querySelector('.score');
+let controllerRect;
+let playerX;
+let playerY;
+let speed = 3;
+let direction = {x:0,y:0};
+let snakeBody = [];
+let initialSnakeLength = 25;
+let isBtnHold = false;
+let currentAngle = 0;
+let gameEnded = false;
+let score = 0;
+startGame();
+function startGame(){
+    snakeBody.forEach(seg=>seg.element.remove());
+    snakeBody = [];
+    playerX = window.innerWidth/2;
+    playerY = window.innerHeight/2;
+    direction = {x:0,y:0};
+    score = 0;
+    scoreText.innerHTML = score;
+    gameEnded = false;
+    gameOverScreen.classList.remove('show');
+    restartBtn.classList.remove('show');
+    initializeSnake();
+    placeFood();
+}
+function initializeSnake(){
+    for(let i=0;i<initialSnakeLength;i++){
+        addSegment();
+    }
+}
+function addSegment(){
+    const segment = document.createElement('div');
+    segment.classList.add('snake-segment');
+    if(snakeBody.length==0){
+        segment.classList.add('snake-head');
+        segment.style.transform =
+        `translate(${playerX}px,${playerY}px) rotate(${currentAngle}deg)`;
+    }else{
+        let last = snakeBody[snakeBody.length-1];
+        segment.style.transform =
+        `translate(${last.x}px,${last.y}px)`;
+    }
+    main.appendChild(segment);
+    snakeBody.push({
+        x:playerX,
+        y:playerY,
+        element:segment
+    });
+}
+function placeFood(){
+    const foodX =
+    Math.random()*(window.innerWidth-60);
+    const foodY =
+    Math.random()*(window.innerHeight-150);
+    food.style.left = `${foodX}px`;
+    food.style.top = `${foodY}px`;
+    food.dataset.x = foodX;
+    food.dataset.y = foodY;
+}
+function checkCollision(){
+    let foodX = parseFloat(food.dataset.x);
+    let foodY = parseFloat(food.dataset.y);
+    let distance =
+    Math.hypot(playerX-foodX,playerY-foodY);
+    if(distance < 40){
+        score++;
+        scoreText.innerHTML = score;
+        addSegment();
+        placeFood();
+    }
+}
+function updateSnakeBody(){
+    for(let i=snakeBody.length-1;i>0;i--){
+        snakeBody[i].x = snakeBody[i-1].x;
+        snakeBody[i].y = snakeBody[i-1].y;
+    }
+    snakeBody[0].x = playerX;
+    snakeBody[0].y = playerY;
+    snakeBody.forEach((segment,index)=>{
+        if(index==0){
+            segment.element.style.transform =
+            `translate(${segment.x}px,${segment.y}px)
+             rotate(${-currentAngle}deg)`;
+        }else{
+            segment.element.style.transform =
+            `translate(${segment.x}px,${segment.y}px)`;
+        }
+    });
+}
+function updatePlayerPosition(){
+    playerX += direction.x;
+    playerY -= direction.y;
+    if(
+        playerX <= 0 ||
+        playerY <= 0 ||
+        playerX >= window.innerWidth-30 ||
+        playerY >= window.innerHeight-30
+    ){
+        gameOver();
+    }
+}
+function gameOver(){
+    gameEnded = true;
+    gameOverScreen.classList.add('show');
+    restartBtn.classList.add('show');
+}
+function calculateRotationAngle(){
+    currentAngle =
+    Math.atan2(direction.y, direction.x) * 180 / Math.PI + 90;
+}
+controller.addEventListener('mouseenter', () => {
+    controllerRect = controller.getBoundingClientRect();
+});
+window.addEventListener('mousemove', (e) => {
+    if(gameEnded) return;
+    controllerRect = controller.getBoundingClientRect();
+    const centerX = controllerRect.left + controllerRect.width / 2;
+    const centerY = controllerRect.top + controllerRect.height / 2;
+    const dx = e.clientX - centerX;
+    const dy = e.clientY - centerY;
+    const distance = Math.hypot(dx, dy);
+    const magnetRadius = 140;
+    if(distance < magnetRadius){
+        isBtnHold = true;
+        const maxDistance = 35;
+        const angle = Math.atan2(dy, dx);
+        const limitedDistance = Math.min(distance, maxDistance);
+        const x = Math.cos(angle) * limitedDistance;
+        const y = Math.sin(angle) * limitedDistance;
+        controllerBtn.style.left =
+        `${x + 60 - controllerBtn.clientWidth/2}px`;
+        controllerBtn.style.top =
+        `${y + 60 - controllerBtn.clientHeight/2}px`;
+        const magnitude = Math.hypot(x, y);
+        direction.x = (x / magnitude) * speed;
+        direction.y = -(y / magnitude) * speed;
+        calculateRotationAngle();
+    }else{
+        isBtnHold = false;
+        resetControllerBtn();
+    }
+});
+function resetControllerBtn(){
+    controllerBtn.style.left = `32px`;
+    controllerBtn.style.top = `32px`;
+}
+restartBtn.addEventListener('click',restartGame);
+function restartGame(){
+    startGame();
+}
+function animate(){
+    if(!gameEnded){
+        updatePlayerPosition();
+        updateSnakeBody();
+        checkCollision();
+    }
+    requestAnimationFrame(animate);
+}
+animate();
+</script>
+</body>
+</html>
